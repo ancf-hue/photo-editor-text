@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Фоторедактор + Текст</title>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<style>
+  :root {
+    --bg-start: #0f172a; --bg-end: #1e3a8a;
+    --glass: rgba(255, 255, 255, 0.08); --glass-border: rgba(255, 255, 255, 0.15);
+    --text: #e2e8f0; --accent: #3b82f6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
+    color: var(--text); min-height: 100vh;
+  }
+  .glass {
+    background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  @keyframes shineFlow {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @keyframes glowPulse {
+    0%, 100% { box-shadow: 0 4px 0 var(--btn-shadow), 0 6px 12px rgba(0,0,0,0.4), 0 0 12px var(--btn-glow), 0 0 24px var(--btn-glow); }
+    50%      { box-shadow: 0 4px 0 var(--btn-shadow), 0 6px 12px rgba(0,0,0,0.4), 0 0 20px var(--btn-glow), 0 0 40px var(--btn-glow); }
+  }
+  @keyframes shineOverlay {
+    0%   { transform: translateX(-120%) skewX(-20deg); }
+    100% { transform: translateX(220%)  skewX(-20deg); }
+  }
+
+  .btn-3d {
+    --btn-shadow: #1d4ed8;
+    --btn-glow: rgba(59, 130, 246, 0.7);
+    position: relative;
+    background: linear-gradient(110deg, #3b82f6 0%, #8b5cf6 25%, #ec4899 50%, #8b5cf6 75%, #3b82f6 100%);
+    background-size: 300% 300%;
+    animation: shineFlow 4s ease-in-out infinite, glowPulse 2.5s ease-in-out infinite;
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 12px; color: white;
+    font-weight: 600; font-size: 14px; padding: 10px 16px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform 0.1s ease, filter 0.2s ease;
+    overflow: hidden;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    z-index: 0;
+  }
+  .btn-3d::before {
+    content: "";
+    position: absolute; top: 0; left: 0;
+    width: 40%; height: 100%;
+    background: linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.55) 50%, transparent 100%);
+    animation: shineOverlay 3s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .btn-3d > * { position: relative; z-index: 2; }
+  .btn-3d:hover { filter: brightness(1.15); }
+  .btn-3d:active { transform: translateY(4px); animation: none; box-shadow: 0 0 0 var(--btn-shadow), 0 2px 4px rgba(0,0,0,0.4), 0 0 8px var(--btn-glow); }
+  .btn-3d.sec { --btn-shadow: #1e293b; --btn-glow: rgba(148, 163, 184, 0.6); background: linear-gradient(110deg, #475569 0%, #64748b 25%, #94a3b8 50%, #64748b 75%, #475569 100%); background-size: 300% 300%; }
+  .btn-3d.danger { --btn-shadow: #b91c1c; --btn-glow: rgba(248, 113, 113, 0.75); background: linear-gradient(110deg, #f87171 0%, #fb923c 25%, #facc15 50%, #fb923c 75%, #f87171 100%); background-size: 300% 300%; }
+  .btn-3d.success { --btn-shadow: #047857; --btn-glow: rgba(52, 211, 153, 0.75); background: linear-gradient(110deg, #34d399 0%, #22d3ee 25%, #60a5fa 50%, #22d3ee 75%, #34d399 100%); background-size: 300% 300%; }
+  .btn-3d:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; animation: none !important; filter: grayscale(0.6); box-shadow: 0 2px 0 #1e293b !important; }
+  .btn-3d:disabled::before { display: none; }
+
+  header { padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--glass-border); }
+  .logo-img { width: 36px; height: 36px; border-radius: 6px; background: #fff; padding: 2px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -0.5px; }
+  header .hint { font-size: 12px; color: #94a3b8; margin-left: auto; }
+
+  main { padding: 12px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .stage {
+    position: relative; background: #000; border-radius: 12px; overflow: hidden;
+    aspect-ratio: 4/3; width: 100%; touch-action: none; user-select: none; border: 1px solid var(--glass-border);
+    cursor: pointer; transition: border-color 0.2s;
+  }
+  .stage:hover { border-color: var(--accent); }
+  .stage img { position: absolute; transform-origin: center; pointer-events: none; image-rendering: auto; }
+  .stage canvas.overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .placeholder {
+    color: #64748b; font-size: 15px; padding: 20px; text-align: center;
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    pointer-events: none;
+  }
+  .open-btn-visual {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: linear-gradient(110deg, #3b82f6 0%, #8b5cf6 25%, #ec4899 50%, #8b5cf6 75%, #3b82f6 100%);
+    background-size: 300% 300%;
+    animation: shineFlow 4s ease-in-out infinite;
+    color: white; padding: 10px 18px; border-radius: 10px;
+    font-weight: 600; font-size: 14px; margin-top: 8px;
+    box-shadow: 0 3px 0 #1d4ed8, 0 4px 8px rgba(0,0,0,0.3), 0 0 16px rgba(139, 92, 246, 0.6);
+    pointer-events: none;
+  }
+
+  .crop-overlay { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 20; }
+  .crop-overlay .dim { position: absolute; background: rgba(0,0,0,0.6); }
+  .crop-frame {
+    position: absolute; border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.5), 0 0 0 9999px rgba(0,0,0,0.6);
+    cursor: move; pointer-events: auto;
+  }
+  .handle {
+    position: absolute; width: 28px; height: 28px; background: #fff;
+    border: 2px solid var(--accent); border-radius: 50%;
+    pointer-events: auto; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .handle.corner { width: 34px; height: 34px; }
+  .h-tl{top:0;left:0;cursor:nwse-resize} .h-tr{top:0;left:100%;cursor:nesw-resize}
+  .h-bl{top:100%;left:0;cursor:nesw-resize} .h-br{top:100%;left:100%;cursor:nwse-resize}
+  .h-t{top:0;left:50%;cursor:ns-resize} .h-b{top:100%;left:50%;cursor:ns-resize}
+  .h-l{top:50%;left:0;cursor:ew-resize} .h-r{top:50%;left:100%;cursor:ew-resize}
+  .crop-info {
+    position: absolute; top: -28px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.8); color: #fff; padding: 4px 10px;
+    border-radius: 6px; font-size: 12px; pointer-events: none; white-space: nowrap;
+  }
+
+  .tools { display: flex; gap: 8px; overflow-x: auto; padding: 10px; scrollbar-width: none; }
+  .tools::-webkit-scrollbar { display: none; }
+  .tool {
+    flex: 0 0 auto; padding: 10px 14px; border-radius: 12px;
+    background: rgba(255,255,255,0.05); border: 1px solid transparent;
+    color: #cbd5e1; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; transition: all 0.2s;
+  }
+  .tool.active { background: rgba(59, 130, 246, 0.2); border-color: var(--accent); color: #fff; }
+
+  .panel { padding: 14px; display: none; }
+  .panel.active { display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .row label { font-size: 13px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; }
+  .row input[type="number"] { width: 70px; padding: 8px; border: 1px solid var(--glass-border); border-radius: 8px; background: rgba(0,0,0,0.3); color: #fff; }
+  .row input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+  .row input[type="color"] { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--glass-border); border-radius: 8px; background: transparent; cursor: pointer; }
+  .row select { padding: 8px; border: 1px solid var(--glass-border); border-radius: 8px; background: #1e293b; color: #fff; cursor: pointer; }
+  .text-drag-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: grab; z-index: 15; display: none; }
+  .text-drag-overlay:active { cursor: grabbing; }
+
+  footer { margin-top: 20px; padding: 24px 16px; text-align: center; border-top: 1px solid var(--glass-border); }
+  footer h3 { margin: 0 0 8px 0; color: #fff; font-size: 18px; }
+  footer p { margin: 0; line-height: 1.5; color: #cbd5e1; max-width: 600px; margin-inline: auto; }
+  .link-box { display: inline-block; margin-top: 16px; padding: 12px 20px; background: rgba(59, 130, 246, 0.15); border: 1px solid var(--accent); border-radius: 8px; color: #60a5fa; text-decoration: none; font-weight: 500; transition: background 0.2s; text-align: center; }
+  .link-box:hover { background: rgba(59, 130, 246, 0.3); }
+
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: rgba(239, 68, 68, 0.9); color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 10px 25px rgba(0,0,0,0.3); pointer-events: none; backdrop-filter: blur(8px); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media print { body * { visibility: hidden !important; } .stage, .stage * { visibility: visible !important; } .stage { position: absolute !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; aspect-ratio: auto !important; border: none !important; background: white !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; } .crop-overlay, .placeholder, .tools, .panel, header, footer, .row { display: none !important; } .stage img, .stage canvas.overlay { position: relative !important; transform: none !important; left: 0 !important; top: 0 !important; width: 100% !important; height: auto !important; } }
+  @media (max-width: 600px) { .stage { aspect-ratio: 3/4; } .btn-3d { padding: 8px 12px; font-size: 13px; } .tool { padding: 8px 10px; font-size: 12px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="favicon.ico" alt="Логотип" class="logo-img" onerror="this.style.display='none'">
+  <h1>Фоторедактор + Текст</h1>
+  <span class="hint">Офлайн · Текст можно двигать</span>
+</header>
+
+<main>
+  <div class="stage glass" id="stage">
+    <div class="placeholder" id="placeholder">
+      <div style="font-size:32px">🖼️</div>
+      <div>Перетащите фото сюда или нажмите кнопку ниже</div>
+      <div class="open-btn-visual">📁 Открыть фото</div>
+      <span style="font-size:12px; color:#64748b; margin-top:4px;">JPG, PNG, WEBP (макс. 5000×5000 px, 50 МБ)</span>
+    </div>
+    <img id="img" style="display:none" alt="">
+    <canvas class="overlay" id="overlay" style="display:none"></canvas>
+    <div class="text-drag-overlay" id="textDragOverlay"></div>
+    
+    <div class="crop-overlay" id="cropOverlay">
+      <div class="dim" id="d-top"></div><div class="dim" id="d-right"></div>
+      <div class="dim" id="d-bottom"></div><div class="dim" id="d-left"></div>
+      <div class="crop-frame" id="cropFrame">
+        <div class="handle corner h-tl" data-k="tl"></div>
+        <div class="handle h-t" data-k="t"></div>
+        <div class="handle corner h-tr" data-k="tr"></div>
+        <div class="handle h-l" data-k="l"></div>
+        <div class="handle h-r" data-k="r"></div>
+        <div class="handle corner h-bl" data-k="bl"></div>
+        <div class="handle h-b" data-k="b"></div>
+        <div class="handle corner h-br" data-k="br"></div>
+        <div class="crop-info" id="cropInfo">0 × 0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tools glass">
+    <div class="tool active" data-tool="none">👆 Обзор</div>
+    <div class="tool" data-tool="crop">✂️ Обрезка</div>
+    <div class="tool" data-tool="rotate">🔄 Поворот</div>
+    <div class="tool" data-tool="adjust">🎚 Свет</div>
+    <div class="tool" data-tool="brush">🖌 Кисть / Фон</div>
+    <div class="tool" data-tool="mosaic">🌫 Мозаика</div>
+    <div class="tool" data-tool="text">📝 Текст</div>
+  </div>
+
+  <div class="panel glass active" data-panel="none">
+    <span style="font-size:12px; color:#94a3b8;">💡 Нажмите <kbd>Ctrl</kbd>+<kbd>V</kbd> для вставки. Текст можно перетаскивать мышкой.</span>
+  </div>
+
+  <div class="panel glass" data-panel="crop">
+    <div class="row">
+      <button class="btn-3d" id="btnSquare">⬛ Сделать квадратным (1:1)</button>
+      <button class="btn-3d sec" id="cropReset">↺ Сброс рамки</button>
+    </div>
+    <div class="row">
+      <label>Ш: <input type="number" id="inW" min="10"></label>
+      <label>В: <input type="number" id="inH" min="10"></label>
+      <label><input type="checkbox" id="keepRatio"> Сохранять пропорции</label>
+    </div>
+    <div class="row">
+      <button class="btn-3d success" id="cropApply">✅ ПРИМЕНИТЬ ОБРЕЗКУ</button>
+    </div>
+    <div class="row" id="cropStatus" style="color:#fbbf24; font-size:12px;"></div>
+  </div>
+
+  <div class="panel glass" data-panel="rotate">
+    <div class="row">
+      <button class="btn-3d sec" id="rotL">⟲ −90°</button>
+      <button class="btn-3d sec" id="rotR">⟳ +90°</button>
+      <button class="btn-3d sec" id="flipH">⇋ Отразить гориз.</button>
+      <button class="btn-3d sec" id="flipV">⇵ Отразить верт.</button>
+    </div>
+  </div>
+
+  <div class="panel glass" data-panel="adjust">
+    <div class="row">
+      <label style="flex:1;min-width:200px">Яркость: <input type="range" id="fBright" min="0" max="200" value="100"><span id="vBright">100</span>%</label>
+    </div>
+    <div class="row">
+      <label style="flex:1;min-width:200px">Контраст: <input type="range" id="fContr" min="0" max="200" value="100"><span id="vContr">100</span>%</label>
+    </div>
+  </div>
+
+  <div class="panel glass" data-panel="brush">
+    <div class="row">
+      <label>Цвет: <input type="color" id="brushColor" value="#ffffff"></label>
+      <label>Толщина: <input type="range" id="brushSize" min="2" max="100" value="20"><span id="vBrush">20</span>px</label>
+      <label><input type="checkbox" id="eraser"> Ластик</label>
+    </div>
+    <div class="row">
+      <button class="btn-3d sec" id="setWhiteBrush" style="flex:1">⬜ Белый фон (для документов)</button>
+      <button class="btn-3d danger" id="clearBrush" style="flex:1">🗑 Очистить всё</button>
+    </div>
+  </div>
+
+  <div class="panel glass" data-panel="mosaic">
+    <div class="row">
+      <label>Размер пикселя: <input type="range" id="mosSize" min="4" max="60" value="16"><span id="vMos">16</span>px</label>
+    </div>
+    <span style="font-size:12px; color:#94a3b8; width:100%;">Нарисуйте прямоугольник, чтобы скрыть номера, лица или данные.</span>
+  </div>
+
+  <div class="panel glass" data-panel="text">
+    <div class="row">
+      <label>✏️ Текст:</label>
+      <input type="text" id="overlayText" placeholder="Введите текст..." autocomplete="off" style="flex:2; padding:8px; border-radius:8px; background:rgba(0,0,0,0.6); border:1px solid var(--accent); color:white;">
+      <button class="btn-3d sec" id="clearTextBtn" style="padding:6px 12px;">Очистить</button>
+    </div>
+    <div class="row">
+      <label>📏 Размер: <input type="number" id="fontSize" value="48" min="12" max="200" step="2" style="width:70px"></label>
+      <label>🎨 Цвет: <input type="color" id="fontColor" value="#ffffff"></label>
+      <label>🖋 Шрифт:
+        <select id="fontFamily">
+          <option value="Arial Black">Arial Black</option>
+          <option value="Impact">Impact</option>
+          <option value="Arial" selected>Arial</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="textStroke" checked> Обводка</label>
+    </div>
+    <div class="row">
+      <span style="font-size:12px; color:#86efac;">💡 Текст можно перетаскивать мышкой по фото</span>
+    </div>
+  </div>
+
+  <div class="row" style="justify-content: center; gap: 12px; margin-top: 8px;">
+    <button class="btn-3d sec" id="btnUndo" disabled>↶ Отмена</button>
+    <button class="btn-3d sec" id="btnRedo" disabled>↷ Повтор</button>
+    <button class="btn-3d danger" id="btnResetAll">🗑 Сбросить всё</button>
+    <button class="btn-3d sec" id="btnPrint">🖨 Печать</button>
+    <button class="btn-3d sec" id="btnOpen">📁 Открыть</button>
+    <input type="file" id="file" accept="image/*" style="display:none">
+  </div>
+  
+  <div class="row" style="justify-content: center; gap: 12px; align-items: center;">
+    <label style="color:#cbd5e1; display:flex; align-items:center; gap:4px;">Вес до: <input type="number" id="targetKB" value="300" min="10" style="width:70px"> Кб <span id="targetNote" style="font-size: 11px; color: #fbbf24;">(только для JPEG)</span></label>
+    <label style="color:#cbd5e1; display:flex; align-items:center; gap:4px;">Формат: <select id="saveFormat"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
+    <button class="btn-3d success" id="btnSave" style="min-width: 160px;">💾 Скачать (Ctrl+S)</button>
+  </div>
+</main>
+
+<footer>
+  <h3>🤝 ПОДДЕРЖАТЬ ПРОЕКТ 💙</h3>
+  <p style="margin-bottom: 4px;">Приложение бесплатное. Было и останется.</p>
+  <p style="margin-bottom: 16px;">Если проект помог вам или вашим близким — можете поддержать разработку добровольным переводом.</p>
+  <div style="margin: 16px 0; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+    <div style="font-size: 18px; font-weight: bold; color: #fff; text-align: center;">📱 ПЕРЕВОД ПО НОМЕРУ ТЕЛЕФОНА:<br>8-920-227-56-76</div>
+    <button class="btn-3d sec" id="copyPhone" style="padding: 8px 16px; font-size: 14px;">📋 Копировать номер</button>
+  </div>
+  <p style="color: #86efac; font-weight: 600; margin-top: 12px;">✅ Деньги придут мгновенно. Без комиссии. Безопасно.</p>
+  <p style="margin-top: 8px; font-size: 18px;">❤️ Спасибо за поддержку! ❤️</p>
+  <a href="https://ancf-hue.github.io/" target="_blank" class="link-box">🌟 👉 https://ancf-hue.github.io/<br><span style="font-size: 14px; font-weight: normal;">Каталог бесплатных офлайн-приложений Anti-AI Shield.</span></a>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage=$('stage'), img=$('img'), overlay=$('overlay'), placeholder=$('placeholder');
+  const cropOverlay=$('cropOverlay'), cropFrame=$('cropFrame'), cropInfo=$('cropInfo');
+  const inW=$('inW'), inH=$('inH'), keepRatio=$('keepRatio');
+  const textDragOverlay = $('textDragOverlay');
+  const cropStatus = $('cropStatus');
+
+  const state = {
+    imgLoaded: false, naturalW: 0, naturalH: 0,
+    rotation: 0, flipH: false, flipV: false,
+    filters: { brightness: 100, contrast: 100 },
+    crop: null, strokes: [], mosaics: [],
+    text: { text: '', x: 0.5, y: 0.5, size: 48, color: '#ffffff', font: 'Arial', stroke: true }
+  };
+  let currentTool = 'none', drag = null, currentStroke = null, mosaicDrag = null;
+  let filterTimeout, rafId = null;
+  let isTextDragging = false;
+  let history = [], historyIndex = -1;
+  
+  function pushHist() {
+    if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
+    history.push(JSON.stringify({
+      rotation: state.rotation, flipH: state.flipH, flipV: state.flipV,
+      filters: { ...state.filters },
+      crop: state.crop ? { ...state.crop } : null,
+      strokes: JSON.parse(JSON.stringify(state.strokes)),
+      mosaics: JSON.parse(JSON.stringify(state.mosaics)),
+      text: { ...state.text }
+    }));
+    if (history.length > 30) history.shift();
+    else historyIndex = history.length - 1;
+    updateUndoRedoBtns();
+  }
+  
+  function undo() { if (historyIndex > 0) { historyIndex--; restoreState(history[historyIndex]); } }
+  function redo() { if (historyIndex < history.length - 1) { historyIndex++; restoreState(history[historyIndex]); } }
+  
+  function restoreState(json) {
+    const s = JSON.parse(json);
+    Object.assign(state, s);
+    $('overlayText').value = state.text.text;
+    $('fontSize').value = state.text.size;
+    $('fontColor').value = state.text.color;
+    $('fontFamily').value = state.text.font;
+    $('textStroke').checked = state.text.stroke;
+    state.imgLoaded = true;
+    renderAll();
+    updateUndoRedoBtns();
+    if(state.crop) cropStatus.innerHTML = '✅ Обрезка активна';
+    else cropStatus.innerHTML = '';
+  }
+  
+  function updateUndoRedoBtns() {
+    $('btnUndo').disabled = historyIndex <= 0;
+    $('btnRedo').disabled = historyIndex >= history.length - 1;
+  }
+  $('btnUndo').onclick = undo;
+  $('btnRedo').onclick = redo;
+
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  stage.addEventListener('click', (e) => { if (!state.imgLoaded && e.target === stage || e.target === placeholder) { $('file').click(); } });
+  $('btnOpen').onclick = (e) => { e.stopPropagation(); $('file').click(); };
+  $('file').onchange = e => { if(e.target.files[0]) loadImage(e.target.files[0]); };
+  
+  window.addEventListener('paste', e => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) if (it.type.startsWith('image/')) { loadImage(it.getAsFile()); break; }
+  });
+
+  stage.addEventListener('dragover', e => e.preventDefault());
+  stage.addEventListener('drop', e => {
+    e.preventDefault();
+    const f = e.dataTransfer.files[0];
+    if (f) loadImage(f);
+  });
+
+  function loadImage(file) {
+    if (file.size > 50 * 1024 * 1024) { alert('Файл слишком большой (максимум 50 МБ).'); return; }
+    placeholder.innerHTML = '<div style="font-size:32px">⏳</div><div>Загрузка...</div>';
+    placeholder.style.display = 'flex';
+    img.style.display = 'none'; 
+    overlay.style.display = 'none';
+    
+    const url = URL.createObjectURL(file);
+    const tempImg = new Image();
+    tempImg.onload = () => {
+      if (tempImg.naturalWidth > 5000 || tempImg.naturalHeight > 5000) {
+        alert('Изображение слишком большое (максимум 5000×5000 пикселей).');
+        URL.revokeObjectURL(url);
+        resetPlaceholder();
+        return;
+      }
+
+      state.naturalW = tempImg.naturalWidth; 
+      state.naturalH = tempImg.naturalHeight;
+      state.rotation = 0; state.flipH = false; state.flipV = false;
+      state.filters = { brightness: 100, contrast: 100 };
+      state.crop = null; state.strokes = []; state.mosaics = [];
+      state.text = { text: '', x: 0.5, y: 0.5, size: 48, color: '#ffffff', font: 'Arial', stroke: true };
+      $('overlayText').value = '';
+      state.imgLoaded = true;
+      cropStatus.innerHTML = '';
+      
+      img.src = url;
+      img.onload = () => {
+        placeholder.style.display = 'none';
+        img.style.display = 'block'; overlay.style.display = 'block';
+        history = []; historyIndex = -1;
+        pushHist(); renderAll();
+        URL.revokeObjectURL(url);
+      };
+    };
+    tempImg.src = url;
+  }
+
+  const placeholderOriginalHTML = placeholder.innerHTML;
+  function resetPlaceholder() { placeholder.innerHTML = placeholderOriginalHTML; }
+
+  function rotatedDims() {
+    return (state.rotation % 180 === 0) ? { w: state.naturalW, h: state.naturalH } : { w: state.naturalH, h: state.naturalW };
+  }
+
+  function scheduleRender() { if (!rafId) { rafId = requestAnimationFrame(() => { renderAll(); rafId = null; }); } }
+
+  function renderAll() {
+    if (!state.imgLoaded) return;
+    const sr = stage.getBoundingClientRect(), rd = rotatedDims();
+    let targetW = rd.w, targetH = rd.h;
+    if (state.crop) { targetW = state.crop.w; targetH = state.crop.h; }
+    
+    const scale = Math.min(sr.width / targetW, sr.height / targetH);
+    const dispW = targetW * scale, dispH = targetH * scale;
+    const offX = (sr.width - dispW) / 2, offY = (sr.height - dispH) / 2;
+    const imgDispW = rd.w * scale, imgDispH = rd.h * scale;
+    const cropOX = state.crop ? state.crop.x * scale : 0;
+    const cropOY = state.crop ? state.crop.y * scale : 0;
+    
+    img.style.width = imgDispW + 'px'; img.style.height = imgDispH + 'px';
+    img.style.left = (offX - cropOX) + 'px'; img.style.top = (offY - cropOY) + 'px';
+    
+    let tr = `rotate(${state.rotation}deg)`;
+    if (state.flipH) tr += ' scaleX(-1)';
+    if (state.flipV) tr += ' scaleY(-1)';
+    img.style.transform = tr;
+    img.style.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%)`;
+    
+    overlay.width = imgDispW; overlay.height = imgDispH;
+    overlay.style.width = imgDispW + 'px'; overlay.style.height = imgDispH + 'px';
+    overlay.style.left = img.style.left; overlay.style.top = img.style.top;
+    
+    const ctx = overlay.getContext('2d');
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    const sx = imgDispW / rd.w, sy = imgDispH / rd.h;
+    
+    for (const m of state.mosaics) {
+      ctx.save(); ctx.globalAlpha = 0.9;
+      drawMosaicTiles(ctx, m.x * sx, m.y * sy, m.w * sx, m.h * sy, m.size * Math.max(sx, sy));
+      ctx.restore();
+    }
+    for (const s of state.strokes) {
+      ctx.save();
+      ctx.globalCompositeOperation = s.isEraser ? 'destination-out' : 'source-over';
+      ctx.strokeStyle = s.isEraser ? 'rgba(0,0,0,1)' : s.color;
+      ctx.lineWidth = s.width * Math.max(sx, sy);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      s.points.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x * sx, p.y * sy); else ctx.lineTo(p.x * sx, p.y * sy); });
+      ctx.stroke(); ctx.restore();
+    }
+    drawTextOnOverlay(ctx, imgDispW, imgDispH, rd, scale, offX, offY, cropOX, cropOY);
+    
+    if (currentTool === 'crop') {
+      cropOverlay.style.display = 'block';
+      if (!state.crop) state.crop = { x: 0, y: 0, w: rd.w, h: rd.h };
+      drawCropFrame(offX, offY, rd.w * scale, rd.h * scale);
+      inW.value = Math.round(state.crop.w);
+      inH.value = Math.round(state.crop.h);
+    } else {
+      cropOverlay.style.display = 'none';
+    }
+    
+    textDragOverlay.style.display = (currentTool === 'text' && state.text.text) ? 'block' : 'none';
+    if (currentTool === 'text' && state.text.text) {
+      textDragOverlay.style.left = img.style.left;
+      textDragOverlay.style.top = img.style.top;
+      textDragOverlay.style.width = imgDispW + 'px';
+      textDragOverlay.style.height = imgDispH + 'px';
+    }
+  }
+
+  function drawTextOnOverlay(ctx, dispW, dispH, rd, scale, offX, offY, cropOX, cropOY) {
+    const text = state.text.text;
+    if (!text) return;
+    let finalSize = Math.floor(state.text.size * Math.min(2, Math.max(0.5, rd.w / 1280)));
+    finalSize = Math.min(160, Math.max(16, finalSize));
+    ctx.save();
+    ctx.font = `bold ${finalSize}px "${state.text.font}", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxWidth = dispW * 0.9;
+    const words = text.split(/\s+/);
+    const lines = [];
+    let currentLine = '';
+    for (let w of words) {
+      const test = currentLine ? currentLine + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && currentLine) { lines.push(currentLine); currentLine = w; }
+      else { currentLine = test; }
+    }
+    if (currentLine) lines.push(currentLine);
+    if (lines.length === 0) lines.push(text);
+    const lineHeight = finalSize * 1.25;
+    const totalHeight = lines.length * lineHeight;
+    let absX = state.text.x * rd.w;
+    let absY = state.text.y * rd.h;
+    let drawX = (absX - (state.crop ? state.crop.x : 0)) * scale;
+    let drawY = (absY - (state.crop ? state.crop.y : 0)) * scale;
+    drawX = Math.min(dispW - finalSize/2, Math.max(finalSize/2, drawX));
+    drawY = Math.min(dispH - totalHeight/2, Math.max(totalHeight/2, drawY));
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const y = drawY - totalHeight/2 + i * lineHeight + lineHeight/2;
+      if (state.text.stroke) { ctx.strokeStyle = '#000000'; ctx.lineWidth = Math.max(3, finalSize/10); ctx.lineJoin = 'round'; ctx.strokeText(line, drawX, y); }
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = Math.max(4, finalSize/12);
+      ctx.fillStyle = state.text.color; ctx.fillText(line, drawX, y);
+      ctx.shadowColor = 'transparent';
+    }
+    ctx.restore();
+  }
+
+  function drawMosaicTiles(ctx, x, y, w, h, bs) {
+    bs = Math.max(2, bs);
+    const cols = Math.ceil(w / bs), rows = Math.ceil(h / bs);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const seed = ((x + i * bs) * 73856093 ^ (y + j * bs) * 19349663) >>> 0;
+      ctx.fillStyle = `rgb(${80 + (seed % 120)}, ${80 + ((seed >> 5) % 120)}, ${80 + ((seed >> 10) % 120)})`;
+      ctx.fillRect(x + i * bs, y + j * bs, bs, bs);
+    }
+  }
+
+  function drawCropFrame(offX, offY, imgDispW, imgDispH) {
+    const rd = rotatedDims(), c = state.crop, scale = imgDispW / rd.w;
+    const fx = offX + c.x * scale, fy = offY + c.y * scale;
+    const fw = c.w * scale, fh = c.h * scale;
+    cropFrame.style.left = fx + 'px'; cropFrame.style.top = fy + 'px';
+    cropFrame.style.width = fw + 'px'; cropFrame.style.height = fh + 'px';
+    const sr = stage.getBoundingClientRect();
+    const dims = { t: $('d-top'), r: $('d-right'), b: $('d-bottom'), l: $('d-left') };
+    dims.t.style.cssText = `left:0;top:0;width:100%;height:${fy}px`;
+    dims.b.style.cssText = `left:0;top:${fy+fh}px;width:100%;height:${sr.height-(fy+fh)}px`;
+    dims.l.style.cssText = `left:0;top:${fy}px;width:${fx}px;height:${fh}px`;
+    dims.r.style.cssText = `left:${fx+fw}px;top:${fy}px;width:${sr.width-(fx+fw)}px;height:${fh}px`;
+    cropInfo.textContent = `${Math.round(c.w)} × ${Math.round(c.h)} px`;
+  }
+
+  $('btnSquare').onclick = (e) => {
+    e.stopPropagation();
+    if (!state.imgLoaded) return;
+    const rd = rotatedDims();
+    const size = Math.min(rd.w, rd.h);
+    state.crop = { x: (rd.w - size) / 2, y: (rd.h - size) / 2, w: size, h: size };
+    pushHist(); renderAll();
+    cropStatus.innerHTML = '📐 Квадратная рамка установлена, нажмите "ПРИМЕНИТЬ ОБРЕЗКУ"';
+  };
+
+  cropFrame.querySelectorAll('.handle').forEach(h => {
+    h.addEventListener('mousedown', e => startCropDrag(h.dataset.k, e));
+    h.addEventListener('touchstart', e => startCropDrag(h.dataset.k, e), { passive: false });
+  });
+  cropFrame.addEventListener('mousedown', e => { if (e.target === cropFrame) startCropDrag('move', e); });
+  cropFrame.addEventListener('touchstart', e => { if (e.target === cropFrame) startCropDrag('move', e); }, { passive: false });
+
+  function startCropDrag(kind, e) {
+    e.preventDefault();
+    const p = getPoint(e);
+    drag = { kind, startX: p.x, startY: p.y, orig: { ...state.crop } };
+    const move = ev => {
+      ev.preventDefault();
+      const pp = getPoint(ev), sr = stage.getBoundingClientRect(), rd = rotatedDims();
+      const scale = Math.min(sr.width / rd.w, sr.height / rd.h);
+      const dx = (pp.x - drag.startX) / scale, dy = (pp.y - drag.startY) / scale;
+      const o = drag.orig;
+      let nx = o.x, ny = o.y, nw = o.w, nh = o.h;
+      if (kind === 'move') { nx = o.x + dx; ny = o.y + dy; }
+      else {
+        if (kind.includes('l')) { nx = o.x + dx; nw = o.w - dx; }
+        if (kind.includes('r')) nw = o.w + dx;
+        if (kind.includes('t')) { ny = o.y + dy; nh = o.h - dy; }
+        if (kind.includes('b')) nh = o.h + dy;
+        if (keepRatio.checked) {
+          const ratio = o.w / o.h;
+          if (kind === 't' || kind === 'b') { nw = nh * ratio; nx = o.x + (o.w - nw) / 2; }
+          else if (kind === 'l' || kind === 'r') { nh = nw / ratio; ny = o.y + (o.h - nh) / 2; }
+          else { if (Math.abs(dx) > Math.abs(dy)) { nh = nw / ratio; if (kind.includes('t')) ny = o.y + o.h - nh; } else { nw = nh * ratio; if (kind.includes('l')) nx = o.x + o.w - nw; } }
+        }
+        if (nw < 0) { nx += nw; nw = -nw; }
+        if (nh < 0) { ny += nh; nh = -nh; }
+      }
+      nw = Math.max(10, Math.min(rd.w, nw)); nh = Math.max(10, Math.min(rd.h, nh));
+      nx = Math.max(0, Math.min(rd.w - nw, nx)); ny = Math.max(0, Math.min(rd.h - nh, ny));
+      state.crop = { x: nx, y: ny, w: nw, h: nh };
+      scheduleRender();
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up);
+      drag = null;
+      cropStatus.innerHTML = '📐 Рамка изменена, нажмите "ПРИМЕНИТЬ ОБРЕЗКУ"';
+    };
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+    window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', up);
+  }
+
+  // ГЛАВНОЕ - ПРИМЕНЕНИЕ ОБРЕЗКИ (ПЕРЕСОЗДАЁМ ИЗОБРАЖЕНИЕ)
+  $('cropApply').onclick = (e) => {
+    e.stopPropagation();
+    if (!state.imgLoaded) { alert('Нет изображения'); return; }
+    if (!state.crop) { alert('Сначала выделите область обрезки'); return; }
+    
+    const rd = rotatedDims();
+    const cropRect = state.crop;
+    
+    // Создаём временный canvas с трансформированным изображением
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = rd.w;
+    tempCanvas.height = rd.h;
+    const tempCtx = tempCanvas.getContext('2d');
+    
+    tempCtx.save();
+    if (state.rotation === 90) { tempCtx.translate(rd.w, 0); tempCtx.rotate(Math.PI / 2); }
+    else if (state.rotation === 180) { tempCtx.translate(rd.w, rd.h); tempCtx.rotate(Math.PI); }
+    else if (state.rotation === 270) { tempCtx.translate(0, rd.h); tempCtx.rotate(-Math.PI / 2); }
+    if (state.flipH) { tempCtx.translate(state.naturalW, 0); tempCtx.scale(-1, 1); }
+    if (state.flipV) { tempCtx.translate(0, state.naturalH); tempCtx.scale(1, -1); }
+    tempCtx.drawImage(img, 0, 0, state.naturalW, state.naturalH);
+    tempCtx.restore();
+    
+    // Применяем кисть и мозаику
+    for (const s of state.strokes) {
+      tempCtx.save();
+      tempCtx.globalCompositeOperation = s.isEraser ? 'destination-out' : 'source-over';
+      tempCtx.strokeStyle = s.isEraser ? 'rgba(0,0,0,1)' : s.color;
+      tempCtx.lineWidth = s.width;
+      tempCtx.lineCap = 'round'; tempCtx.lineJoin = 'round';
+      tempCtx.beginPath();
+      s.points.forEach((p, i) => { if (i === 0) tempCtx.moveTo(p.x, p.y); else tempCtx.lineTo(p.x, p.y); });
+      tempCtx.stroke();
+      tempCtx.restore();
+    }
+    
+    for (const m of state.mosaics) {
+      pixelateRegion(tempCtx, Math.round(m.x), Math.round(m.y), Math.round(m.w), Math.round(m.h), Math.max(2, Math.round(m.size)));
+    }
+    
+    // Обрезаем
+    const croppedCanvas = document.createElement('canvas');
+    croppedCanvas.width = cropRect.w;
+    croppedCanvas.height = cropRect.h;
+    const croppedCtx = croppedCanvas.getContext('2d');
+    croppedCtx.drawImage(tempCanvas, cropRect.x, cropRect.y, cropRect.w, cropRect.h, 0, 0, cropRect.w, cropRect.h);
+    
+    // Создаём новое изображение
+    const newImg = new Image();
+    newImg.onload = () => {
+      state.naturalW = newImg.width;
+      state.naturalH = newImg.height;
+      img.src = newImg.src;
+      state.rotation = 0;
+      state.flipH = false;
+      state.flipV = false;
+      state.crop = null;
+      state.strokes = [];
+      state.mosaics = [];
+      // Текст оставляем, но корректируем позицию
+      state.text.x = 0.5;
+      state.text.y = 0.5;
+      
+      pushHist();
+      renderAll();
+      cropStatus.innerHTML = '✅ Обрезка применена успешно!';
+      showToast('✅ Обрезка применена!');
+      setTool('none');
+    };
+    newImg.src = croppedCanvas.toDataURL();
+  };
+  
+  function pixelateRegion(ctx, x, y, w, h, bs) {
+    try {
+      const x0 = Math.max(0, x), y0 = Math.max(0, y);
+      const x1 = Math.min(ctx.canvas.width, x + w), y1 = Math.min(ctx.canvas.height, y + h);
+      if (x1 <= x0 || y1 <= y0) return;
+      const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      const out = ctx.createImageData(x1 - x0, y1 - y0);
+      for (let j = 0; j < y1 - y0; j += bs) {
+        for (let i = 0; i < x1 - x0; i += bs) {
+          let r = 0, g = 0, b = 0, a = 0, n = 0;
+          for (let jj = 0; jj < bs && j + jj < y1 - y0; jj++) {
+            for (let ii = 0; ii < bs && i + ii < x1 - x0; ii++) {
+              const idx = (((j + jj) * (x1 - x0)) + (i + ii)) * 4;
+              r += data.data[idx]; g += data.data[idx + 1]; b += data.data[idx + 2]; a += data.data[idx + 3]; n++;
+            }
+          }
+          r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n); a = Math.round(a / n);
+          for (let jj = 0; jj < bs && j + jj < y1 - y0; jj++) {
+            for (let ii = 0; ii < bs && i + ii < x1 - x0; ii++) {
+              const idx = (((j + jj) * (x1 - x0)) + (i + ii)) * 4;
+              out.data[idx] = r; out.data[idx + 1] = g; out.data[idx + 2] = b; out.data[idx + 3] = a;
+            }
+          }
+        }
+      }
+      ctx.putImageData(out, x0, y0);
+    } catch (e) { console.warn('Pixelate failed', e); }
+  }
+
+  $('cropReset').onclick = (e) => {
+    e.stopPropagation();
+    if (!state.imgLoaded) return;
+    const rd = rotatedDims();
+    state.crop = { x: 0, y: 0, w: rd.w, h: rd.h };
+    pushHist(); renderAll();
+    cropStatus.innerHTML = '🔄 Рамка сброшена, нажмите "ПРИМЕНИТЬ ОБРЕЗКУ" чтобы обрезать по рамке';
+  };
+
+  function updateCropFromInputs() {
+    if (!state.imgLoaded || !state.crop) return;
+    let w = +inW.value, h = +inH.value;
+    if (!w || !h || w < 10 || h < 10) return;
+    const rd = rotatedDims();
+    if (keepRatio.checked) {
+      if (document.activeElement === inW) { h = Math.round(w * (state.crop.h / state.crop.w)); inH.value = h; }
+      else { w = Math.round(h * (state.crop.w / state.crop.h)); inW.value = w; }
+    }
+    w = Math.min(rd.w, w); h = Math.min(rd.h, h);
+    state.crop.x = Math.max(0, Math.min(rd.w - w, state.crop.x + (state.crop.w - w) / 2));
+    state.crop.y = Math.max(0, Math.min(rd.h - h, state.crop.y + (state.crop.h - h) / 2));
+    state.crop.w = w; state.crop.h = h;
+    pushHist(); renderAll();
+  }
+  inW.onchange = updateCropFromInputs;
+  inH.onchange = updateCropFromInputs;
+
+  function applyRotation(deg) {
+    if (!state.imgLoaded) return;
+    pushHist();
+    const oldRd = rotatedDims();
+    const oldCrop = state.crop ? { ...state.crop } : null;
+    state.rotation = (state.rotation + deg + 360) % 360;
+    if (oldCrop) {
+      const newRd = rotatedDims();
+      if (state.rotation === 90 || state.rotation === 270) {
+        state.crop = { x: oldCrop.y, y: oldRd.w - oldCrop.x - oldCrop.w, w: oldCrop.h, h: oldCrop.w };
+      } else {
+        state.crop = { x: oldRd.w - oldCrop.x - oldCrop.w, y: oldRd.h - oldCrop.y - oldCrop.h, w: oldCrop.w, h: oldCrop.h };
+      }
+      state.crop.x = Math.max(0, Math.min(newRd.w - state.crop.w, state.crop.x));
+      state.crop.y = Math.max(0, Math.min(newRd.h - state.crop.h, state.crop.y));
+    }
+    renderAll();
+  }
+
+  $('rotL').onclick = (e) => { e.stopPropagation(); applyRotation(-90); };
+  $('rotR').onclick = (e) => { e.stopPropagation(); applyRotation(90); };
+  $('flipH').onclick = (e) => { e.stopPropagation(); pushHist(); state.flipH = !state.flipH; renderAll(); };
+  $('flipV').onclick = (e) => { e.stopPropagation(); pushHist(); state.flipV = !state.flipV; renderAll(); };
+
+  function debouncedPushHist() { clearTimeout(filterTimeout); filterTimeout = setTimeout(() => pushHist(), 400); }
+  $('fBright').oninput = e => { state.filters.brightness = +e.target.value; $('vBright').textContent = e.target.value; scheduleRender(); debouncedPushHist(); };
+  $('fContr').oninput = e => { state.filters.contrast = +e.target.value; $('vContr').textContent = e.target.value; scheduleRender(); debouncedPushHist(); };
+
+  $('brushSize').oninput = e => $('vBrush').textContent = e.target.value;
+  $('mosSize').oninput = e => $('vMos').textContent = e.target.value;
+  
+  $('setWhiteBrush').onclick = (e) => { e.stopPropagation(); $('brushColor').value = '#ffffff'; $('brushSize').value = 40; $('vBrush').textContent = '40'; $('eraser').checked = false; };
+  $('clearBrush').onclick = (e) => { e.stopPropagation(); if (state.strokes.length || state.mosaics.length) { state.strokes = []; state.mosaics = []; pushHist(); renderAll(); } };
+
+  function getPoint(e) {
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  
+  function stageToLocal(px, py) {
+    const sr = stage.getBoundingClientRect(), rd = rotatedDims();
+    const cropW = state.crop ? state.crop.w : rd.w, cropH = state.crop ? state.crop.h : rd.h;
+    const scale = Math.min(sr.width / cropW, sr.height / cropH);
+    const dispW = cropW * scale, dispH = cropH * scale;
+    const offX = (sr.width - dispW) / 2, offY = (sr.height - dispH) / 2;
+    const cropOX = state.crop ? state.crop.x * scale : 0, cropOY = state.crop ? state.crop.y * scale : 0;
+    const imgOX = offX - cropOX, imgOY = offY - cropOY;
+    return { x: (px - sr.left - imgOX) / dispW * rd.w, y: (py - sr.top - imgOY) / dispH * rd.h, inside: true };
+  }
+
+  function initTextDrag() {
+    const overlayDiv = textDragOverlay;
+    const getRelativePos = (e, rect) => {
+      let clientX, clientY;
+      if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+      else { clientX = e.clientX; clientY = e.clientY; }
+      let x = (clientX - rect.left) / rect.width;
+      let y = (clientY - rect.top) / rect.height;
+      x = Math.min(0.95, Math.max(0.05, x));
+      y = Math.min(0.95, Math.max(0.05, y));
+      return { x, y };
+    };
+    const onStart = (e) => {
+      if (!state.imgLoaded || currentTool !== 'text' || !state.text.text) return;
+      e.preventDefault();
+      const rect = textDragOverlay.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const rel = getRelativePos(e, rect);
+      state.text.x = rel.x; state.text.y = rel.y;
+      renderAll();
+      isTextDragging = true;
+    };
+    const onMove = (e) => {
+      if (!isTextDragging || !state.imgLoaded) return;
+      e.preventDefault();
+      const rect = textDragOverlay.getBoundingClientRect();
+      if (rect.width === 0) return;
+      const rel = getRelativePos(e, rect);
+      state.text.x = rel.x; state.text.y = rel.y;
+      renderAll();
+    };
+    const onEnd = () => { if (isTextDragging) { pushHist(); isTextDragging = false; } };
+    overlayDiv.addEventListener('mousedown', onStart);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onEnd);
+    overlayDiv.addEventListener('touchstart', onStart, { passive: false });
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onEnd);
+  }
+
+  stage.addEventListener('mousedown', onDown);
+  stage.addEventListener('touchstart', onDown, { passive: false });
+  
+  function onDown(e) {
+    if (!state.imgLoaded || currentTool === 'crop' || currentTool === 'none' || currentTool === 'text') return;
+    e.preventDefault();
+    const p = getPoint(e), loc = stageToLocal(p.x, p.y);
+    if (!loc.inside) return;
+
+    if (currentTool === 'brush') {
+      currentStroke = { points: [loc], color: $('brushColor').value, width: +$('brushSize').value, isEraser: $('eraser').checked };
+      state.strokes.push(currentStroke);
+      const move = ev => { ev.preventDefault(); currentStroke.points.push(stageToLocal(getPoint(ev).x, getPoint(ev).y)); scheduleRender(); };
+      const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); currentStroke = null; pushHist(); };
+      window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+      window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', up);
+      scheduleRender();
+    } else if (currentTool === 'mosaic') {
+      mosaicDrag = { x0: loc.x, y0: loc.y };
+      const move = ev => {
+        ev.preventDefault();
+        const ll = stageToLocal(getPoint(ev).x, getPoint(ev).y);
+        const x = Math.min(mosaicDrag.x0, ll.x), y = Math.min(mosaicDrag.y0, ll.y);
+        const w = Math.abs(ll.x - mosaicDrag.x0), h = Math.abs(ll.y - mosaicDrag.y0);
+        if (!mosaicDrag.tmp) { mosaicDrag.tmp = { x, y, w, h, size: +$('mosSize').value }; state.mosaics.push(mosaicDrag.tmp); }
+        else { Object.assign(mosaicDrag.tmp, { x, y, w, h, size: +$('mosSize').value }); }
+        scheduleRender();
+      };
+      const up = () => {
+        window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
+        window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up);
+        if (mosaicDrag.tmp && (mosaicDrag.tmp.w < 5 || mosaicDrag.tmp.h < 5)) state.mosaics = state.mosaics.filter(m => m !== mosaicDrag.tmp);
+        else pushHist();
+        mosaicDrag = null; scheduleRender();
+      };
+      window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+      window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', up);
+    }
+  }
+
+  document.querySelectorAll('.tool').forEach(t => { t.onclick = (e) => { e.stopPropagation(); setTool(t.dataset.tool); }; });
+  
+  function setTool(name) {
+    currentTool = name;
+    document.querySelectorAll('.tool').forEach(t => t.classList.toggle('active', t.dataset.tool === name));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.dataset.panel === name));
+    stage.style.cursor = (name === 'brush' || name === 'mosaic') ? 'crosshair' : 'default';
+    renderAll();
+    if(name === 'crop' && state.imgLoaded && !state.crop) {
+      const rd = rotatedDims();
+      state.crop = { x: 0, y: 0, w: rd.w, h: rd.h };
+      renderAll();
+    }
+  }
+
+  $('btnPrint').onclick = (e) => { e.stopPropagation(); if (!state.imgLoaded) { alert('Сначала откройте фото'); return; } window.print(); };
+  
+  $('btnResetAll').onclick = (e) => {
+    e.stopPropagation();
+    if (!state.imgLoaded) return;
+    if (confirm('Сбросить все правки?')) {
+      const rd = rotatedDims();
+      state.crop = null;
+      state.strokes = [];
+      state.mosaics = [];
+      state.filters = { brightness: 100, contrast: 100 };
+      state.rotation = 0;
+      state.flipH = false;
+      state.flipV = false;
+      state.text = { text: '', x: 0.5, y: 0.5, size: 48, color: '#ffffff', font: 'Arial', stroke: true };
+      $('overlayText').value = '';
+      $('fBright').value = 100; $('vBright').textContent = '100';
+      $('fContr').value = 100; $('vContr').textContent = '100';
+      pushHist(); renderAll();
+      cropStatus.innerHTML = '';
+      showToast('Все сброшено');
+    }
+  };
+
+  $('overlayText').oninput = (e) => { state.text.text = e.target.value; pushHist(); renderAll(); };
+  $('clearTextBtn').onclick = () => { state.text.text = ''; $('overlayText').value = ''; pushHist(); renderAll(); };
+  $('fontSize').onchange = (e) => { state.text.size = +e.target.value; pushHist(); renderAll(); };
+  $('fontColor').oninput = (e) => { state.text.color = e.target.value; pushHist(); renderAll(); };
+  $('fontFamily').onchange = (e) => { state.text.font = e.target.value; pushHist(); renderAll(); };
+  $('textStroke').onchange = (e) => { state.text.stroke = e.target.checked; pushHist(); renderAll(); };
+
+  $('saveFormat').onchange = () => { const isJPEG = $('saveFormat').value === 'image/jpeg'; $('targetKB').disabled = !isJPEG; $('targetNote').style.opacity = isJPEG ? '1' : '0.4'; };
+
+  $('btnSave').onclick = (e) => {
+    e.stopPropagation();
+    if (!state.imgLoaded) { alert('Сначала откройте фото'); return; }
+    
+    const btn = $('btnSave');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '⏳ Обработка...';
+    btn.disabled = true;
+
+    const format = $('saveFormat').value;
+    const rd = rotatedDims();
+    
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = rd.w;
+    fullCanvas.height = rd.h;
+    const fctx = fullCanvas.getContext('2d');
+    
+    fctx.save();
+    if (state.rotation === 90) { fctx.translate(rd.w, 0); fctx.rotate(Math.PI / 2); }
+    else if (state.rotation === 180) { fctx.translate(rd.w, rd.h); fctx.rotate(Math.PI); }
+    else if (state.rotation === 270) { fctx.translate(0, rd.h); fctx.rotate(-Math.PI / 2); }
+    if (state.flipH) { fctx.translate(state.naturalW, 0); fctx.scale(-1, 1); }
+    if (state.flipV) { fctx.translate(0, state.naturalH); fctx.scale(1, -1); }
+    fctx.filter = `brightness(${state.filters.brightness}%) contrast(${state.filters.contrast}%)`;
+    fctx.drawImage(img, 0, 0, state.naturalW, state.naturalH);
+    fctx.restore();
+    
+    for (const m of state.mosaics) {
+      pixelateRegion(fctx, Math.round(m.x), Math.round(m.y), Math.round(m.w), Math.round(m.h), Math.max(2, Math.round(m.size)));
+    }
+    
+    for (const s of state.strokes) {
+      fctx.save();
+      fctx.globalCompositeOperation = s.isEraser ? 'destination-out' : 'source-over';
+      fctx.strokeStyle = s.isEraser ? 'rgba(0,0,0,1)' : s.color;
+      fctx.lineWidth = s.width;
+      fctx.lineCap = 'round'; fctx.lineJoin = 'round';
+      fctx.beginPath();
+      s.points.forEach((p, i) => { if (i === 0) fctx.moveTo(p.x, p.y); else fctx.lineTo(p.x, p.y); });
+      fctx.stroke();
+      fctx.restore();
+    }
+    
+    if (state.text.text) {
+      const finalSize = Math.floor(state.text.size * Math.min(2, Math.max(0.5, rd.w / 1280)));
+      const clampedSize = Math.min(160, Math.max(16, finalSize));
+      let absX = state.text.x * rd.w;
+      let absY = state.text.y * rd.h;
+      
+      const words = state.text.text.split(/\s+/);
+      const lines = [];
+      let currentLine = '';
+      fctx.font = `bold ${clampedSize}px "${state.text.font}", sans-serif`;
+      fctx.textAlign = 'center';
+      fctx.textBaseline = 'middle';
+      const maxWidth = rd.w * 0.9;
+      for (let w of words) {
+        const test = currentLine ? currentLine + ' ' + w : w;
+        if (fctx.measureText(test).width > maxWidth && currentLine) { lines.push(currentLine); currentLine = w; }
+        else { currentLine = test; }
+      }
+      if (currentLine) lines.push(currentLine);
+      if (lines.length === 0) lines.push(state.text.text);
+      
+      const lineHeight = clampedSize * 1.25;
+      const totalHeight = lines.length * lineHeight;
+      absY = Math.min(rd.h - totalHeight/2, Math.max(totalHeight/2, absY));
+      
+      for (let i = 0; i < lines.length; i++) {
+        const y = absY - totalHeight/2 + i * lineHeight + lineHeight/2;
+        if (state.text.stroke) { fctx.strokeStyle = '#000000'; fctx.lineWidth = Math.max(3, clampedSize/10); fctx.lineJoin = 'round'; fctx.strokeText(lines[i], absX, y); }
+        fctx.fillStyle = state.text.color; fctx.fillText(lines[i], absX, y);
+      }
+    }
+    
+    const cropX = state.crop ? Math.round(state.crop.x) : 0;
+    const cropY = state.crop ? Math.round(state.crop.y) : 0;
+    const cropW = state.crop ? Math.round(state.crop.w) : rd.w;
+    const cropH = state.crop ? Math.round(state.crop.h) : rd.h;
+    
+    const finalCanvas = document.createElement('canvas');
+    finalCanvas.width = cropW;
+    finalCanvas.height = cropH;
+    const finalCtx = finalCanvas.getContext('2d');
+    finalCtx.drawImage(fullCanvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+    
+    const targetKB = +$('targetKB').value || 0;
+    const finishSave = (blob) => { if (blob) downloadBlob(blob, format); btn.innerHTML = originalText; btn.disabled = false; };
+
+    if (targetKB > 0 && format === 'image/jpeg') {
+      let minQ = 0.3, maxQ = 1.0, bestBlob = null;
+      const tryQuality = (q) => {
+        finalCanvas.toBlob((blob) => {
+          if (!blob) { finishSave(bestBlob); return; }
+          const sizeKB = blob.size / 1024;
+          if (sizeKB <= targetKB) { bestBlob = blob; minQ = q; }
+          else { maxQ = q; }
+          if ((maxQ - minQ) < 0.05) { finishSave(bestBlob || blob); }
+          else { tryQuality((minQ + maxQ) / 2); }
+        }, 'image/jpeg', q);
+      };
+      tryQuality(0.9);
+    } else {
+      const quality = format === 'image/jpeg' ? 0.92 : 1.0;
+      finalCanvas.toBlob(finishSave, format, quality);
+    }
+  };
+
+  function downloadBlob(blob, format) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const ext = format.split('/')[1].replace('jpeg', 'jpg');
+    a.href = url; a.download = `edited_${Date.now()}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`✅ Сохранено! ${(blob.size / 1024).toFixed(1)} Кб`);
+  }
+
+  $('copyPhone').onclick = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText('8-920-227-56-76').then(() => {
+      const btn = $('copyPhone');
+      const orig = btn.innerHTML;
+      btn.innerHTML = '✅ Скопировано!';
+      setTimeout(() => btn.innerHTML = orig, 2000);
+    });
+  };
+
+  window.addEventListener('beforeunload', (e) => { if (state.imgLoaded && history.length > 1) { e.preventDefault(); e.returnValue = 'Есть изменения?'; } });
+  window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.imgLoaded) { e.preventDefault(); $('btnSave').click(); } });
+  window.addEventListener('resize', () => { if (state.imgLoaded) scheduleRender(); });
+  
+  initTextDrag();
+  setTool('none');
+})();
+</script>
+</body>
+</html>
